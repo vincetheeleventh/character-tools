@@ -1,0 +1,2023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoRA Toolbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    /* -------------------------------------------------------------------------
+       DESIGN TOKENS
+    ------------------------------------------------------------------------- */
+    :root {
+      --bg-base:       #0d0d12;
+      --bg-surface:    #13131c;
+      --bg-raised:     #1a1a28;
+      --bg-hover:      #22223a;
+      --border:        rgba(255,255,255,0.07);
+      --border-accent: rgba(124,58,237,0.4);
+
+      --text-primary:  #e8e8f0;
+      --text-secondary:#8888a8;
+      --text-muted:    #55556a;
+
+      --accent-1:      #7c3aed;
+      --accent-2:      #a855f7;
+      --accent-glow:   rgba(124,58,237,0.25);
+
+      --green:         #22c55e;
+      --green-bg:      rgba(34,197,94,0.1);
+      --yellow:        #f59e0b;
+      --yellow-bg:     rgba(245,158,11,0.1);
+      --red:           #ef4444;
+      --red-bg:        rgba(239,68,68,0.1);
+      --blue:          #3b82f6;
+
+      --radius-sm:     6px;
+      --radius-md:     10px;
+      --radius-lg:     14px;
+      --radius-xl:     20px;
+
+      --font-sans:     'Inter', system-ui, sans-serif;
+      --font-mono:     'JetBrains Mono', 'Consolas', monospace;
+
+      --transition:    160ms cubic-bezier(0.4,0,0.2,1);
+    }
+
+    /* -------------------------------------------------------------------------
+       RESET & BASE
+    ------------------------------------------------------------------------- */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* -------------------------------------------------------------------------
+       SCROLLBARS
+    ------------------------------------------------------------------------- */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #333350; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #55556a; }
+
+    /* -------------------------------------------------------------------------
+       LAYOUT
+    ------------------------------------------------------------------------- */
+    #app {
+      display: grid;
+      grid-template-rows: 52px 1fr 220px;
+      grid-template-columns: 220px 1fr;
+      grid-template-areas:
+        "topbar topbar"
+        "sidebar main"
+        "logbar  logbar";
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* -------------------------------------------------------------------------
+       TOPBAR
+    ------------------------------------------------------------------------- */
+    #topbar {
+      grid-area: topbar;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 20px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .topbar-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.3px;
+    }
+    .topbar-logo-icon {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+    }
+
+    .topbar-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+    }
+
+    #project-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+
+    #project-path-display {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #project-path-display.active {
+      color: var(--text-primary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* -------------------------------------------------------------------------
+       BUTTONS
+    ------------------------------------------------------------------------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-raised);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background var(--transition), border-color var(--transition), opacity var(--transition);
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: rgba(255,255,255,0.15); }
+    .btn:active { opacity: 0.8; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #6d28d9, var(--accent-1));
+      border-color: transparent;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-secondary);
+    }
+    .btn-ghost:hover {
+      background: var(--bg-raised);
+      border-color: var(--border);
+      color: var(--text-primary);
+    }
+
+    .btn-danger {
+      background: var(--red-bg);
+      border-color: rgba(239,68,68,0.3);
+      color: var(--red);
+    }
+    .btn-danger:hover {
+      background: rgba(239,68,68,0.2);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 11.5px;
+    }
+
+    .btn-icon {
+      padding: 5px 8px;
+      min-width: unset;
+    }
+
+    /* -------------------------------------------------------------------------
+       SIDEBAR
+    ------------------------------------------------------------------------- */
+    #sidebar {
+      grid-area: sidebar;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-section-label {
+      padding: 16px 16px 8px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 16px;
+      border-radius: 0;
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition);
+      color: var(--text-secondary);
+      font-weight: 500;
+      position: relative;
+    }
+    .nav-item:hover { background: var(--bg-raised); color: var(--text-primary); }
+    .nav-item.active {
+      color: var(--accent-2);
+      background: rgba(124,58,237,0.08);
+    }
+    .nav-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(180deg, var(--accent-1), var(--accent-2));
+      border-radius: 0 2px 2px 0;
+    }
+    .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+    /* Project stats in sidebar */
+    .sidebar-stats {
+      margin: 8px 12px;
+      padding: 12px;
+      background: var(--bg-raised);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+    }
+    .stat-label { color: var(--text-muted); font-size: 11.5px; }
+    .stat-value { font-weight: 600; font-size: 12px; }
+    .stat-value.good { color: var(--green); }
+    .stat-value.warn { color: var(--yellow); }
+    .stat-value.neutral { color: var(--text-secondary); }
+
+    .sidebar-bottom {
+      margin-top: auto;
+      padding: 12px;
+    }
+
+    /* -------------------------------------------------------------------------
+       MAIN CONTENT
+    ------------------------------------------------------------------------- */
+    #main {
+      grid-area: main;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeUp 180ms ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel-header {
+      margin-bottom: 20px;
+    }
+    .panel-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+    .panel-subtitle {
+      color: var(--text-secondary);
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+
+    /* -------------------------------------------------------------------------
+       CARDS
+    ------------------------------------------------------------------------- */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .card-title-icon { font-size: 15px; }
+
+    /* -------------------------------------------------------------------------
+       WELCOME / NO-PROJECT STATE
+    ------------------------------------------------------------------------- */
+    #welcome-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      text-align: center;
+    }
+    .welcome-inner {
+      max-width: 400px;
+    }
+    .welcome-logo {
+      width: 72px;
+      height: 72px;
+      background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      margin: 0 auto 20px;
+    }
+    .welcome-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+    }
+    .welcome-sub {
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    /* -------------------------------------------------------------------------
+       SEED IMAGE GRID
+    ------------------------------------------------------------------------- */
+    .seed-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .seed-thumb {
+      position: relative;
+      aspect-ratio: 1;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      group: true;
+    }
+    .seed-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .seed-thumb-remove {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 20px;
+      height: 20px;
+      background: rgba(0,0,0,0.7);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      opacity: 0;
+      transition: opacity var(--transition);
+      cursor: pointer;
+      border: none;
+      color: #fff;
+    }
+    .seed-thumb:hover .seed-thumb-remove { opacity: 1; }
+
+    .seed-add-btn {
+      aspect-ratio: 1;
+      border-radius: var(--radius-md);
+      border: 2px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      color: var(--text-muted);
+      transition: border-color var(--transition), color var(--transition), background var(--transition);
+      font-size: 11px;
+      background: transparent;
+    }
+    .seed-add-btn:hover {
+      border-color: var(--accent-1);
+      color: var(--accent-2);
+      background: var(--accent-glow);
+    }
+    .seed-add-btn .plus-icon { font-size: 22px; line-height: 1; }
+
+    .seed-empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    /* -------------------------------------------------------------------------
+       FORM ELEMENTS
+    ------------------------------------------------------------------------- */
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-group:last-child { margin-bottom: 0; }
+    .form-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+    .form-label .required { color: var(--accent-2); margin-left: 2px; }
+    .form-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 7px 10px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      outline: none;
+    }
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    textarea:focus,
+    select:focus {
+      border-color: var(--accent-1);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    select option {
+      background: var(--bg-raised);
+    }
+    textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .form-row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* -------------------------------------------------------------------------
+       TOGGLE SWITCHES
+    ------------------------------------------------------------------------- */
+    .toggle-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .toggle-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-raised);
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-secondary);
+      transition: all var(--transition);
+      user-select: none;
+    }
+    .toggle-chip input { display: none; }
+    .toggle-chip.checked {
+      border-color: var(--accent-1);
+      background: rgba(124,58,237,0.15);
+      color: var(--accent-2);
+    }
+
+    /* -------------------------------------------------------------------------
+       PROGRESS / STATUS
+    ------------------------------------------------------------------------- */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .status-badge.ready   { background: var(--green-bg);  color: var(--green); }
+    .status-badge.warn    { background: var(--yellow-bg); color: var(--yellow); }
+    .status-badge.empty   { background: var(--bg-raised); color: var(--text-muted); }
+    .status-badge.running { background: rgba(59,130,246,0.15); color: var(--blue); }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .status-badge.running .pulse-dot {
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.4; transform: scale(0.75); }
+    }
+
+    /* -------------------------------------------------------------------------
+       TOOL ACTION BAR
+    ------------------------------------------------------------------------- */
+    .tool-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    .tool-actions .spacer { flex: 1; }
+
+    /* -------------------------------------------------------------------------
+       LOG PANEL
+    ------------------------------------------------------------------------- */
+    #logbar {
+      grid-area: logbar;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .logbar-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .logbar-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    #log-status { margin-left: auto; }
+
+    #log-output {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 16px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.7;
+      color: var(--text-secondary);
+    }
+    .log-line { white-space: pre-wrap; word-break: break-all; }
+    .log-line.error { color: var(--red); }
+    .log-line.success { color: var(--green); }
+    .log-line.info { color: var(--blue); }
+    .log-line.warn { color: var(--yellow); }
+    .log-line.dim { color: var(--text-muted); }
+
+    /* -------------------------------------------------------------------------
+       DATASET STATS BAR
+    ------------------------------------------------------------------------- */
+    .dataset-bar {
+      display: flex;
+      gap: 16px;
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .dataset-metric {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      flex: 1;
+    }
+    .dataset-metric-value {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .dataset-metric-label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .dataset-sep {
+      width: 1px;
+      background: var(--border);
+      margin: 4px 0;
+    }
+
+    /* -------------------------------------------------------------------------
+       OUTPUT FILES LIST
+    ------------------------------------------------------------------------- */
+    .output-file {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .output-file-icon { font-size: 16px; }
+    .output-file-name { flex: 1; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .output-file-size { color: var(--text-muted); }
+
+    /* -------------------------------------------------------------------------
+       SEPARATOR
+    ------------------------------------------------------------------------- */
+    .sep {
+      height: 1px;
+      background: var(--border);
+      margin: 16px 0;
+    }
+
+    /* -------------------------------------------------------------------------
+       WORKFLOW BANNER
+    ------------------------------------------------------------------------- */
+    .workflow-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid;
+      margin-bottom: 18px;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .workflow-banner.banner-yellow {
+      background: rgba(245,158,11,0.08);
+      border-color: rgba(245,158,11,0.3);
+    }
+    .workflow-banner.banner-green {
+      background: rgba(34,197,94,0.07);
+      border-color: rgba(34,197,94,0.25);
+    }
+    .workflow-banner.banner-blue {
+      background: rgba(59,130,246,0.08);
+      border-color: rgba(59,130,246,0.25);
+    }
+    .workflow-banner.banner-red {
+      background: rgba(239,68,68,0.08);
+      border-color: rgba(239,68,68,0.25);
+    }
+    .banner-icon { font-size: 20px; flex-shrink: 0; line-height: 1.2; }
+    .banner-text strong { display: block; font-weight: 600; margin-bottom: 2px; }
+    .banner-text span { color: var(--text-secondary); }
+    .banner-action {
+      margin-left: auto;
+      flex-shrink: 0;
+      align-self: center;
+    }
+
+    /* -------------------------------------------------------------------------
+       DIRECTORY TREE
+    ------------------------------------------------------------------------- */
+    .dir-tree {
+      margin: 0 12px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      overflow: hidden;
+    }
+    .dir-root {
+      color: var(--text-primary);
+      font-weight: 600;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dir-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 0;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 2px 4px;
+      margin: 0 -4px;
+      transition: background var(--transition);
+    }
+    .dir-row:hover { background: var(--bg-raised); color: var(--text-primary); }
+    .dir-prefix { color: var(--text-muted); user-select: none; }
+    .dir-name { flex: 1; }
+    .dir-count {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--bg-raised);
+      color: var(--text-muted);
+    }
+    .dir-count.has-files { background: rgba(124,58,237,0.15); color: var(--accent-2); }
+    .dir-count.needs-work { background: rgba(245,158,11,0.12); color: var(--yellow); }
+
+    /* -------------------------------------------------------------------------
+       CHARACTER NAV ITEM
+    ------------------------------------------------------------------------- */
+    .nav-item-char {
+      background: rgba(245,158,11,0.05);
+      border-bottom: 1px solid rgba(245,158,11,0.12);
+      margin-bottom: 4px;
+    }
+    .nav-item-char.active {
+      color: #f59e0b;
+      background: rgba(245,158,11,0.1);
+    }
+    .nav-item-char.active::before {
+      background: linear-gradient(180deg, #d97706, #f59e0b);
+    }
+    .nav-item-char:hover { color: #f59e0b; }
+
+    /* Warning dot on nav item when trigger word is missing */
+    .nav-warn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--red);
+      margin-left: auto;
+      flex-shrink: 0;
+      box-shadow: 0 0 6px rgba(239,68,68,0.6);
+      animation: pulse-dot 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { opacity:1; transform:scale(1); }
+      50%      { opacity:0.5; transform:scale(0.7); }
+    }
+
+    /* Character panel hero */
+    .char-hero {
+      background: linear-gradient(135deg, rgba(245,158,11,0.08), rgba(239,68,68,0.05));
+      border: 1px solid rgba(245,158,11,0.2);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 18px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .char-hero-icon {
+      font-size: 32px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .char-hero-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .char-hero-sub {
+      color: var(--text-secondary);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    /* Required field highlight */
+    .required-field input,
+    .required-field select {
+      border-color: rgba(245,158,11,0.35);
+    }
+    .required-field input:focus,
+    .required-field select:focus {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245,158,11,0.15);
+    }
+    .required-field.has-value input {
+      border-color: rgba(34,197,94,0.35);
+    }
+    .required-field.has-value input:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(34,197,94,0.12);
+    }
+    .field-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    .field-status.missing { color: var(--red); }
+    .field-status.set     { color: var(--green); }
+
+    /* Character panel save button - make it prominent */
+    .char-save-btn {
+      width: 100%;
+      padding: 10px;
+      font-size: 13.5px;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    /* -------------------------------------------------------------------------
+       NOTIFICATION TOAST
+    ------------------------------------------------------------------------- */
+    #toast {
+      position: fixed;
+      bottom: 240px;
+      right: 20px;
+      background: var(--bg-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+      font-size: 12.5px;
+      transform: translateY(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 200ms ease;
+      z-index: 100;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.success { border-color: rgba(34,197,94,0.4); color: var(--green); }
+    #toast.error   { border-color: rgba(239,68,68,0.4); color: var(--red); }
+
+    /* -------------------------------------------------------------------------
+       LOADING OVERLAY
+    ------------------------------------------------------------------------- */
+    #tool-running-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(13,13,18,0.5);
+      backdrop-filter: blur(2px);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+    }
+    #tool-running-overlay.show { display: flex; }
+    .running-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-accent);
+      border-radius: var(--radius-xl);
+      padding: 28px 36px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    }
+    .running-spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--bg-raised);
+      border-top-color: var(--accent-2);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .running-label { font-weight: 600; font-size: 15px; }
+    .running-sub { color: var(--text-secondary); margin-top: 6px; font-size: 12px; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================================================================
+       TOPBAR
+  =================================================================== -->
+  <header id="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-logo-icon">🎭</div>
+      <span>LoRA Toolbox</span>
+    </div>
+    <div class="topbar-divider"></div>
+    <div id="project-bar">
+      <span id="project-path-display">No project selected</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm" id="btn-open-explorer" onclick="openCurrentProjectDir()" style="display:none">
+        📂 Open Folder
+      </button>
+      <button class="btn btn-sm" id="btn-pick-project" onclick="pickProject()">
+        📁 Open Project
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================
+       SIDEBAR
+  =================================================================== -->
+  <aside id="sidebar">
+    <!-- Character tab — always first, special styling -->
+    <div class="nav-item nav-item-char active" id="nav-char" onclick="switchTool('char')">
+      <span class="nav-icon">👤</span>
+      <span>Character</span>
+      <span class="nav-warn-dot" id="char-warn-dot" style="display:none"></span>
+    </div>
+
+    <div class="sidebar-section-label" style="padding-top:12px">Tools</div>
+
+    <div class="nav-item" id="nav-gen" onclick="switchTool('gen')">
+      <span class="nav-icon">🎨</span>
+      <span>Dataset Generator</span>
+    </div>
+    <div class="nav-item" id="nav-cap" onclick="switchTool('cap')">
+      <span class="nav-icon">📝</span>
+      <span>Captioner</span>
+    </div>
+    <div class="nav-item" id="nav-train" onclick="switchTool('train')">
+      <span class="nav-icon">🧠</span>
+      <span>LoRA Trainer</span>
+    </div>
+
+    <div class="sidebar-section-label" style="margin-top:8px">Project</div>
+
+    <!-- Directory tree -->
+    <div class="dir-tree" id="dir-tree" style="display:none">
+      <div class="dir-root">📁 <span id="dir-root-name">project</span>/</div>
+      <div class="dir-row" onclick="openFolderInExplorer('seed')">
+        <span class="dir-prefix">├──</span>
+        <span>📁</span>
+        <span class="dir-name">seed/</span>
+        <span class="dir-count" id="dir-seed-count">—</span>
+      </div>
+      <div class="dir-row" onclick="openFolderInExplorer('dataset')">
+        <span class="dir-prefix">├──</span>
+        <span>📁</span>
+        <span class="dir-name">dataset/</span>
+        <span class="dir-count" id="dir-dataset-count">—</span>
+      </div>
+      <div class="dir-row" onclick="openFolderInExplorer('output')">
+        <span class="dir-prefix">├──</span>
+        <span>📁</span>
+        <span class="dir-name">output/</span>
+        <span class="dir-count" id="dir-output-count">—</span>
+      </div>
+      <div class="dir-row" style="cursor:default; opacity:0.6">
+        <span class="dir-prefix">└──</span>
+        <span>📄</span>
+        <span class="dir-name">project.toml</span>
+        <span class="dir-count" id="dir-toml-badge">—</span>
+      </div>
+    </div>
+
+    <div class="sidebar-stats" id="sidebar-stats" style="display:none">
+      <div class="stat-row">
+        <span class="stat-label">Seed images</span>
+        <span class="stat-value neutral" id="stat-seed">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Dataset</span>
+        <span class="stat-value neutral" id="stat-dataset">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Captioned</span>
+        <span class="stat-value neutral" id="stat-captioned">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">LoRAs trained</span>
+        <span class="stat-value neutral" id="stat-loras">—</span>
+      </div>
+    </div>
+
+    <div class="sidebar-bottom">
+      <div style="color: var(--text-muted); font-size: 10.5px; text-align:center; line-height:1.5;">
+        Built on Gemini API<br/>+ Ostris AI Toolkit
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================================================================
+       MAIN CONTENT
+  =================================================================== -->
+  <main id="main">
+
+    <!-- Welcome (no project selected) -->
+    <div id="welcome-panel">
+      <div class="welcome-inner">
+        <div class="welcome-logo">🎭</div>
+        <div class="welcome-title">LoRA Toolbox</div>
+        <div class="welcome-sub">
+          Pick a project folder to get started. It will become the home for your
+          seed images, generated dataset, and trained LoRAs.
+        </div>
+        <button class="btn btn-primary" onclick="pickProject()" style="font-size:13.5px; padding:9px 20px; margin-bottom:24px">
+          📁 Open Project Folder
+        </button>
+        <!-- Static directory diagram -->
+        <div style="text-align:left; background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:16px 20px; font-family:var(--font-mono); font-size:11.5px; line-height:2; color:var(--text-secondary);">
+          <div style="color:var(--text-primary); font-weight:600; margin-bottom:4px;">📁 your-character/</div>
+          <div><span style="color:var(--text-muted)">├── </span>📁 <span style="color:var(--accent-2)">seed/</span> &nbsp;<span style="color:var(--text-muted); font-size:10px;">← drop 2–4 reference photos here</span></div>
+          <div><span style="color:var(--text-muted)">├── </span>📁 <span style="color:var(--accent-2)">dataset/</span> &nbsp;<span style="color:var(--text-muted); font-size:10px;">← generated images + captions go here</span></div>
+          <div style="padding-left:24px"><span style="color:var(--text-muted)">├── </span>sks_01.png &nbsp;+&nbsp; sks_01.txt</div>
+          <div style="padding-left:24px"><span style="color:var(--text-muted)">└── </span>sks_02.png &nbsp;+&nbsp; sks_02.txt</div>
+          <div><span style="color:var(--text-muted)">├── </span>📁 <span style="color:var(--accent-2)">output/</span> &nbsp;<span style="color:var(--text-muted); font-size:10px;">← trained LoRA .safetensors land here</span></div>
+          <div><span style="color:var(--text-muted)">└── </span>📄 <span style="color:var(--green)">project.toml</span> &nbsp;<span style="color:var(--text-muted); font-size:10px;">← trigger word, settings persist here</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PANEL: CHARACTER CONFIG
+    ================================================================ -->
+    <div id="panel-char" class="panel">
+      <div class="panel-header">
+        <div class="panel-title">👤 Character Setup</div>
+        <div class="panel-subtitle">Define your character once. Every tool reads from this.</div>
+      </div>
+
+      <!-- Hero callout -->
+      <div class="char-hero">
+        <div class="char-hero-icon">🔑</div>
+        <div>
+          <div class="char-hero-title">Required before anything else</div>
+          <div class="char-hero-sub">
+            The trigger word is the unique token that represents this character in every prompt.
+            It must be set before you generate, caption, or train. The description helps the generator
+            and captioner stay consistent — fill it in as specifically as you can.
+          </div>
+        </div>
+      </div>
+
+      <!-- Trigger word -->
+      <div class="card">
+        <div class="card-title">
+          <span class="card-title-icon">🏷️</span>Trigger Word
+          <span class="field-status missing" id="trigger-status">✕ Not set</span>
+        </div>
+        <div class="form-group required-field" id="trigger-field-group">
+          <label class="form-label">
+            Trigger word
+            <span class="required">* required</span>
+          </label>
+          <input
+            type="text"
+            id="cfg-trigger-word"
+            placeholder="e.g. sks, johnv1, mychar"
+            oninput="onTriggerWordInput()"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div class="form-hint" style="margin-top:6px">
+            A short, unique token — ideally 2–5 characters. Avoid common English words.
+            This becomes the prefix for every file in your dataset: <code>sks_01.png</code>, <code>sks_01.txt</code>…
+          </div>
+        </div>
+
+        <!-- Examples row -->
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+          <span style="font-size:11px; color:var(--text-muted); align-self:center;">Examples:</span>
+          <button class="btn btn-ghost btn-sm" onclick="setTriggerExample('sks')">sks</button>
+          <button class="btn btn-ghost btn-sm" onclick="setTriggerExample('ohwx')">ohwx</button>
+          <button class="btn btn-ghost btn-sm" onclick="setTriggerExample('zkz')">zkz</button>
+        </div>
+      </div>
+
+      <!-- Character description -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">📋</span>Character Description
+          <span style="color:var(--text-muted); font-size:11px; font-weight:400; margin-left:6px;">recommended</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Physical description</label>
+          <textarea
+            id="cfg-description"
+            rows="4"
+            placeholder="e.g. A woman with bright red curly hair, green eyes, light freckles, wearing casual streetwear"
+            oninput="markConfigDirty()"
+          ></textarea>
+          <div class="form-hint">
+            Describes the character's appearance. Used by the generator in every prompt and by the
+            captioner to produce accurate captions. Be specific — hair color, eye color, notable features.
+          </div>
+        </div>
+      </div>
+
+      <!-- Save -->
+      <div class="card" style="background: rgba(245,158,11,0.04); border-color: rgba(245,158,11,0.15);">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="flex:1; font-size:12px; color:var(--text-secondary); line-height:1.5;">
+            Settings are saved to <code style="background:var(--bg-raised); padding:1px 5px; border-radius:4px;">project.toml</code> in your project folder and
+            remembered across all tools and sessions.
+          </div>
+          <button class="btn btn-primary char-save-btn" style="width:auto; padding:8px 24px;" onclick="saveCharacterConfig()">
+            💾 Save Character
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PANEL: GENERATOR
+    ================================================================ -->
+    <div id="panel-gen" class="panel">
+      <!-- Workflow banner -->
+      <div id="banner-gen" class="workflow-banner banner-blue" style="display:none"></div>
+      <div class="panel-header">
+        <div class="panel-title">🎨 Dataset Generator</div>
+        <div class="panel-subtitle">Generate training images from seed photos using Nano Banana Pro.</div>
+      </div>
+
+      <!-- Seed Images -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">🖼️</span>Seed Images
+          <span id="seed-count-badge" class="status-badge empty" style="margin-left:auto">0 images</span>
+        </div>
+        <div id="seed-grid" class="seed-grid"></div>
+        <button class="btn btn-ghost" onclick="addSeedImages()" style="width:100%; margin-top:4px;">
+          + Add Images
+        </button>
+        <div class="form-hint" style="margin-top:8px;">
+          2–4 reference photos give the best diversity. Images are copied into <code>seed/</code>.
+        </div>
+      </div>
+
+      <!-- Generation Settings -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">⚙️</span>Generation Settings</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Images to generate</label>
+            <input type="number" id="cfg-gen-count" value="30" min="1" max="500" oninput="markConfigDirty()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Model</label>
+            <select id="cfg-gen-model" onchange="markConfigDirty()">
+              <option value="gemini-3-pro-image-preview">Nano Banana Pro (best quality)</option>
+              <option value="gemini-3.1-flash-image-preview">Nano Banana 2 (fast)</option>
+              <option value="gemini-2.5-flash-image">Nano Banana (fastest)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Sampling mode</label>
+            <select id="cfg-gen-mode">
+              <option value="random">Random (varied, recommended)</option>
+              <option value="sequential">Sequential (exhaustive)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Random seed (optional)</label>
+            <input type="number" id="cfg-gen-seed" placeholder="Leave blank for random" />
+          </div>
+        </div>
+      </div>
+
+      <div class="tool-actions">
+        <button class="btn btn-ghost btn-sm" onclick="saveConfig()" id="btn-save-cfg">Save Config</button>
+        <div class="spacer"></div>
+        <button class="btn btn-danger btn-sm" id="btn-stop-gen" onclick="stopTool()" style="display:none">
+          ⏹ Stop
+        </button>
+        <button class="btn btn-primary" id="btn-run-gen" onclick="runGenerator()">
+          ▶ Generate Dataset
+        </button>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PANEL: CAPTIONER
+    ================================================================ -->
+    <div id="panel-cap" class="panel">
+      <!-- Workflow banner -->
+      <div id="banner-cap" class="workflow-banner banner-blue" style="display:none"></div>
+      <div class="panel-header">
+        <div class="panel-title">📝 Dataset Captioner</div>
+        <div class="panel-subtitle">Caption images with Gemini and enforce <code>triggerword_##</code> naming convention.</div>
+      </div>
+
+      <!-- Dataset stats -->
+      <div class="dataset-bar" id="cap-stats-bar">
+        <div class="dataset-metric">
+          <div class="dataset-metric-value neutral" id="cap-stat-total">—</div>
+          <div class="dataset-metric-label">Total Images</div>
+        </div>
+        <div class="dataset-sep"></div>
+        <div class="dataset-metric">
+          <div class="dataset-metric-value" id="cap-stat-captioned" style="color:var(--green)">—</div>
+          <div class="dataset-metric-label">Captioned</div>
+        </div>
+        <div class="dataset-sep"></div>
+        <div class="dataset-metric">
+          <div class="dataset-metric-value" id="cap-stat-uncaptioned" style="color:var(--yellow)">—</div>
+          <div class="dataset-metric-label">Need Caption</div>
+        </div>
+        <div class="dataset-sep"></div>
+        <div class="dataset-metric">
+          <div class="dataset-metric-value" id="cap-stat-nonconforming" style="color:var(--text-muted)">—</div>
+          <div class="dataset-metric-label">Bad Names</div>
+        </div>
+      </div>
+
+      <!-- Import card — shown when dataset images exist outside the project -->
+      <div class="card" id="import-card">
+        <div class="card-title"><span class="card-title-icon">📥</span>Import Existing Images
+          <span style="color:var(--text-muted); font-weight:400; font-size:12px; margin-left:4px;">— already have generated images?</span>
+        </div>
+        <p style="color:var(--text-secondary); font-size:12px; line-height:1.6; margin-bottom:12px;">
+          Pick images from anywhere on disk. They'll be copied into <code style="background:var(--bg-raised); padding:1px 5px; border-radius:4px;">dataset/</code> so the Captioner can rename and caption them.
+        </p>
+        <button class="btn" onclick="importToDataset()">📥 Pick Images → Copy to dataset/</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">⚙️</span>Caption Settings</div>
+        <div class="form-group">
+          <label class="form-label">Trigger word <span class="required">*</span></label>
+          <input type="text" id="cap-trigger-word" placeholder="e.g. sks" readonly
+            style="opacity:0.7; cursor:default;" />
+          <div class="form-hint">Set in the Generator tab. Each caption begins with this word.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mode</label>
+          <div class="toggle-group">
+            <label class="toggle-chip checked" id="chip-full" onclick="selectCapMode('full')">
+              <input type="radio" name="cap-mode" value="full" checked /> Full (caption + rename)
+            </label>
+            <label class="toggle-chip" id="chip-caption-only" onclick="selectCapMode('caption')">
+              <input type="radio" name="cap-mode" value="caption" /> Caption only
+            </label>
+            <label class="toggle-chip" id="chip-rename-only" onclick="selectCapMode('rename')">
+              <input type="radio" name="cap-mode" value="rename" /> Rename only
+            </label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="toggle-chip" id="chip-dry-run" onclick="toggleDryRun()">
+            <input type="checkbox" id="cap-dry-run" /> Dry run (preview changes, don't apply)
+          </label>
+        </div>
+      </div>
+
+      <div class="tool-actions">
+        <div class="spacer"></div>
+        <button class="btn btn-danger btn-sm" id="btn-stop-cap" onclick="stopTool()" style="display:none">
+          ⏹ Stop
+        </button>
+        <button class="btn btn-primary" id="btn-run-cap" onclick="runCaptioner()">
+          ▶ Run Captioner
+        </button>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         PANEL: TRAINER
+    ================================================================ -->
+    <div id="panel-train" class="panel">
+      <!-- Workflow banner -->
+      <div id="banner-train" class="workflow-banner banner-blue" style="display:none"></div>
+      <div class="panel-header">
+        <div class="panel-title">🧠 LoRA Trainer</div>
+        <div class="panel-subtitle">Train a character LoRA using Ostris AI Toolkit — locally or on RunPod.</div>
+      </div>
+
+      <!-- Dataset readiness -->
+      <div class="dataset-bar">
+        <div class="dataset-metric">
+          <div class="dataset-metric-value" id="train-stat-total" style="color:var(--text-secondary)">—</div>
+          <div class="dataset-metric-label">Training Images</div>
+        </div>
+        <div class="dataset-sep"></div>
+        <div class="dataset-metric">
+          <div class="dataset-metric-value" id="train-stat-captioned" style="color:var(--green)">—</div>
+          <div class="dataset-metric-label">Captioned</div>
+        </div>
+        <div class="dataset-sep"></div>
+        <div class="dataset-metric">
+          <div class="dataset-metric-value" id="train-stat-outputs" style="color:var(--accent-2)">—</div>
+          <div class="dataset-metric-label">LoRAs Trained</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">🤖</span>Base Model</div>
+        <div class="form-group">
+          <label class="form-label">Model</label>
+          <input type="text" id="cfg-base-model" value="black-forest-labs/FLUX.1-dev" oninput="markConfigDirty()" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">🎛️</span>Hyperparameters</div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label class="form-label">Steps</label>
+            <input type="number" id="cfg-steps" value="1500" min="100" max="10000" oninput="markConfigDirty()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">LoRA rank</label>
+            <input type="number" id="cfg-rank" value="16" min="4" max="128" oninput="markConfigDirty()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Learning rate</label>
+            <input type="text" id="cfg-lr" value="0.0001" oninput="markConfigDirty()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">🖥️</span>Backend</div>
+        <div class="form-group">
+          <div class="toggle-group">
+            <label class="toggle-chip checked" id="chip-local" onclick="selectBackend('local')">
+              <input type="radio" name="backend" value="local" checked /> 💻 Local GPU
+            </label>
+            <label class="toggle-chip" id="chip-runpod" onclick="selectBackend('runpod')">
+              <input type="radio" name="backend" value="runpod" /> ☁️ RunPod
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Output files -->
+      <div class="card" id="output-card" style="display:none">
+        <div class="card-title"><span class="card-title-icon">📦</span>Trained LoRAs</div>
+        <div id="output-files-list"></div>
+      </div>
+
+      <div class="tool-actions">
+        <button class="btn btn-ghost btn-sm" onclick="saveConfig()" id="btn-save-train-cfg">Save Config</button>
+        <button class="btn btn-ghost btn-sm" onclick="runTrainerConfigOnly()">Generate Config Only</button>
+        <div class="spacer"></div>
+        <button class="btn btn-danger btn-sm" id="btn-stop-train" onclick="stopTool()" style="display:none">
+          ⏹ Stop
+        </button>
+        <button class="btn btn-primary" id="btn-run-train" onclick="runTrainer()">
+          ▶ Start Training
+        </button>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ===================================================================
+       LOG BAR
+  =================================================================== -->
+  <div id="logbar">
+    <div class="logbar-header">
+      <span class="logbar-title">Output Log</span>
+      <div id="log-status" class="status-badge empty">
+        <div class="pulse-dot"></div> Idle
+      </div>
+      <button class="btn btn-ghost btn-sm btn-icon" onclick="clearLog()" title="Clear log">✕</button>
+    </div>
+    <div id="log-output">
+      <div class="log-line dim">Ready. Select a project folder to begin.</div>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<!-- Running overlay -->
+<div id="tool-running-overlay">
+  <div class="running-card">
+    <div class="running-spinner"></div>
+    <div class="running-label" id="running-label">Running...</div>
+    <div class="running-sub">Check the log below for progress</div>
+    <button class="btn btn-danger" onclick="stopTool()" style="margin-top:16px;">⏹ Stop</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- =====================================================================
+     JAVASCRIPT
+====================================================================== -->
+<script>
+  // -------------------------------------------------------------------------
+  // State
+  // -------------------------------------------------------------------------
+  let projectDir = null;
+  let projectState = null;
+  let activeToolId = 'char';
+  let configDirty = false;
+  let toolRunning = false;
+  let capMode = 'full';
+  let backend = 'local';
+
+  // -------------------------------------------------------------------------
+  // Project management
+  // -------------------------------------------------------------------------
+  async function pickProject() {
+    const dir = await window.pywebview.api.pick_project_dir();
+    if (!dir) return;
+    projectDir = dir;
+    await refreshProjectState();
+    showToast('Project loaded', 'success');
+  }
+
+  async function refreshProjectState() {
+    if (!projectDir) return;
+    projectState = await window.pywebview.api.get_project_state(projectDir);
+    updateUI();
+  }
+
+  // -------------------------------------------------------------------------
+  // Workflow banner
+  // -------------------------------------------------------------------------
+  const BANNERS = {
+    no_trigger: {
+      cls: 'banner-red',
+      icon: '⚠️',
+      title: 'Set a trigger word first',
+      text: 'Every tool needs a trigger word. Open the Generator tab and fill it in.',
+      action: null,
+    },
+    empty: {
+      cls: 'banner-blue',
+      icon: '👋',
+      title: 'Project is empty',
+      text: 'Add 2–4 seed images in the Generator tab, then generate your dataset.',
+      action: null,
+    },
+    need_more_seeds: {
+      cls: 'banner-yellow',
+      icon: '🖼️',
+      title: 'Add at least 2 seed images',
+      text: 'You have 1 seed image. Add 1–3 more for better diversity, then generate.',
+      action: null,
+    },
+    ready_to_generate: {
+      cls: 'banner-green',
+      icon: '✅',
+      title: 'Seed images ready — generate your dataset',
+      text: 'Click Generate Dataset to create training images from your references.',
+      action: null,
+    },
+    needs_captioning: {
+      cls: 'banner-yellow',
+      icon: '📝',
+      title: 'Images need captions',
+      text: 'You have uncaptioned images. Run the Captioner to caption and rename them to the triggerword_## format.',
+      actionLabel: 'Go to Captioner →',
+      actionFn: "switchTool('cap')",
+    },
+    needs_renaming: {
+      cls: 'banner-yellow',
+      icon: '🔄',
+      title: 'Some files aren\'t named correctly',
+      text: 'Files need renaming to triggerword_## format. Run the Captioner with Rename Only mode.',
+      actionLabel: 'Go to Captioner →',
+      actionFn: "switchTool('cap')",
+    },
+    ready_to_train: {
+      cls: 'banner-green',
+      icon: '🚀',
+      title: 'Dataset ready — time to train!',
+      text: 'All images are captioned and correctly named. Head to LoRA Trainer.',
+      actionLabel: 'Go to Trainer →',
+      actionFn: "switchTool('train')",
+    },
+  };
+
+  function renderBanners(state) {
+    const info = BANNERS[state];
+    ['gen', 'cap', 'train'].forEach(tool => {
+      const el = document.getElementById('banner-' + tool);
+      if (!el) return;
+      if (!info) { el.style.display = 'none'; return; }
+      el.className = 'workflow-banner ' + info.cls;
+      el.style.display = 'flex';
+      const actionHtml = info.actionLabel
+        ? `<button class="btn btn-sm banner-action" onclick="${info.actionFn}">${info.actionLabel}</button>`
+        : '';
+      el.innerHTML = `
+        <div class="banner-icon">${info.icon}</div>
+        <div class="banner-text">
+          <strong>${info.title}</strong>
+          <span>${info.text}</span>
+        </div>
+        ${actionHtml}
+      `;
+    });
+  }
+
+  function updateUI() {
+    if (!projectState) return;
+
+    // Topbar
+    const pathEl = document.getElementById('project-path-display');
+    pathEl.textContent = projectDir;
+    pathEl.classList.add('active');
+    document.getElementById('btn-open-explorer').style.display = '';
+
+    // Hide welcome, show panels
+    document.getElementById('welcome-panel').style.display = 'none';
+    showPanel(activeToolId);
+
+    // Directory tree
+    const tree = document.getElementById('dir-tree');
+    tree.style.display = '';
+    document.getElementById('dir-root-name').textContent = projectState.project_name || 'project';
+    const f = projectState.folders;
+    function setDirCount(id, count, needsWork) {
+      const el = document.getElementById(id);
+      el.textContent = count > 0 ? count + (count === 1 ? ' file' : ' files') : 'empty';
+      el.className = 'dir-count' + (count > 0 && !needsWork ? ' has-files' : needsWork ? ' needs-work' : '');
+    }
+    setDirCount('dir-seed-count',    f.seed.image_count,    f.seed.image_count < 2 && f.seed.image_count > 0);
+    setDirCount('dir-dataset-count', f.dataset.image_count, projectState.dataset.without_captions > 0);
+    setDirCount('dir-output-count',  f.output.file_count,   false);
+    const tomlBadge = document.getElementById('dir-toml-badge');
+    tomlBadge.textContent = projectState.config_exists ? 'configured' : 'new';
+    tomlBadge.className   = 'dir-count' + (projectState.config_exists ? ' has-files' : '');
+
+    // Workflow banners
+    renderBanners(projectState.workflow_state);
+
+    // Sidebar stats
+    const sideStats = document.getElementById('sidebar-stats');
+    sideStats.style.display = '';
+    const s = projectState.dataset;
+    const seedCount = projectState.seed_images.length;
+
+    document.getElementById('stat-seed').textContent       = seedCount;
+    document.getElementById('stat-seed').className        = 'stat-value ' + (seedCount >= 2 ? 'good' : 'warn');
+    document.getElementById('stat-dataset').textContent   = s.total_images;
+    document.getElementById('stat-dataset').className     = 'stat-value ' + (s.total_images > 0 ? 'good' : 'neutral');
+    document.getElementById('stat-captioned').textContent = s.with_captions + ' / ' + s.total_images;
+    document.getElementById('stat-captioned').className   = 'stat-value ' + (s.without_captions === 0 && s.total_images > 0 ? 'good' : 'warn');
+    document.getElementById('stat-loras').textContent     = projectState.output_files.length;
+    document.getElementById('stat-loras').className       = 'stat-value ' + (projectState.output_files.length > 0 ? 'good' : 'neutral');
+
+    // Populate form fields from config
+    const c = projectState.config;
+    setVal('cfg-trigger-word', c.trigger_word);
+    setVal('cfg-description',  c.description);
+    setVal('cfg-gen-count',    c.gen_count);
+    setVal('cfg-gen-model',    c.gen_model);
+    setVal('cap-trigger-word', c.trigger_word);
+    setVal('cfg-base-model',   c.base_model);
+    setVal('cfg-steps',        c.steps);
+    setVal('cfg-rank',         c.rank);
+    setVal('cfg-lr',           c.learning_rate);
+
+    // Update trigger word state indicator
+    updateTriggerWordState(c.trigger_word);
+
+    // Seed grid
+    renderSeedGrid(projectState.seed_images);
+
+    // Seed badge
+    const badge = document.getElementById('seed-count-badge');
+    badge.textContent = seedCount + ' image' + (seedCount !== 1 ? 's' : '');
+    badge.className = 'status-badge ' + (seedCount >= 2 ? 'ready' : seedCount > 0 ? 'warn' : 'empty');
+
+    // Captioner stats
+    document.getElementById('cap-stat-total').textContent        = s.total_images;
+    document.getElementById('cap-stat-captioned').textContent    = s.with_captions;
+    document.getElementById('cap-stat-uncaptioned').textContent  = s.without_captions;
+    document.getElementById('cap-stat-nonconforming').textContent = s.non_conforming_names;
+
+    // Trainer stats
+    document.getElementById('train-stat-total').textContent    = s.total_images;
+    document.getElementById('train-stat-captioned').textContent = s.with_captions;
+    document.getElementById('train-stat-outputs').textContent  = projectState.output_files.length;
+
+    // Output files
+    renderOutputFiles(projectState.output_files);
+
+    configDirty = false;
+  }
+
+  function setVal(id, val) {
+    const el = document.getElementById(id);
+    if (!el || val === undefined || val === null) return;
+    el.value = val;
+  }
+
+  // -------------------------------------------------------------------------
+  // Navigation
+  // -------------------------------------------------------------------------
+  function switchTool(id) {
+    activeToolId = id;
+    document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+    document.getElementById('nav-' + id).classList.add('active');
+    if (projectDir) {
+      document.getElementById('welcome-panel').style.display = 'none';
+      showPanel(id);
+    }
+  }
+
+  function showPanel(id) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    const panel = document.getElementById('panel-' + id);
+    if (panel) panel.classList.add('active');
+  }
+
+  // -------------------------------------------------------------------------
+  // Character config
+  // -------------------------------------------------------------------------
+  function updateTriggerWordState(val) {
+    const hasValue = val && val.trim().length > 0;
+    const statusEl  = document.getElementById('trigger-status');
+    const groupEl   = document.getElementById('trigger-field-group');
+    const dotEl     = document.getElementById('char-warn-dot');
+
+    if (statusEl) {
+      statusEl.className   = 'field-status ' + (hasValue ? 'set' : 'missing');
+      statusEl.textContent = hasValue ? '✓ Set' : '✕ Not set';
+    }
+    if (groupEl) {
+      groupEl.classList.toggle('has-value', hasValue);
+    }
+    if (dotEl) {
+      dotEl.style.display = hasValue ? 'none' : '';
+    }
+    // Mirror into captioner read-only field
+    setVal('cap-trigger-word', val || '');
+  }
+
+  function onTriggerWordInput() {
+    const val = document.getElementById('cfg-trigger-word').value;
+    updateTriggerWordState(val);
+    markConfigDirty();
+  }
+
+  function setTriggerExample(word) {
+    document.getElementById('cfg-trigger-word').value = word;
+    onTriggerWordInput();
+  }
+
+  async function saveCharacterConfig() {
+    if (!projectDir) { showToast('Open a project folder first', 'error'); return; }
+    const triggerWord = document.getElementById('cfg-trigger-word').value.trim();
+    if (!triggerWord) { showToast('Trigger word is required', 'error'); return; }
+    await window.pywebview.api.save_config(projectDir, {
+      trigger_word: triggerWord,
+      description:  document.getElementById('cfg-description').value.trim(),
+    });
+    configDirty = false;
+    showToast('Character saved', 'success');
+    await refreshProjectState();
+  }
+
+  // -------------------------------------------------------------------------
+  // Folder shortcuts from the dir tree
+  // -------------------------------------------------------------------------
+  async function openFolderInExplorer(folderName) {
+    if (!projectState) return;
+    const f = projectState.folders[folderName];
+    if (f && f.path) await window.pywebview.api.open_in_explorer(f.path);
+  }
+
+  // -------------------------------------------------------------------------
+  // Dataset import
+  // -------------------------------------------------------------------------
+  async function importToDataset() {
+    if (!projectDir) { showToast('Open a project first', 'error'); return; }
+    const paths = await window.pywebview.api.pick_images_for_dataset();
+    if (!paths || paths.length === 0) return;
+    const result = await window.pywebview.api.import_images_to_dataset(projectDir, paths);
+    appendLog(`Imported ${result.copied} image(s) into dataset/`, 'success');
+    if (result.skipped > 0) appendLog(`Skipped ${result.skipped} (not found)`, 'warn');
+    await refreshProjectState();
+    showToast(`${result.copied} images copied to dataset/`, 'success');
+  }
+
+  // -------------------------------------------------------------------------
+  // Seed images
+  // -------------------------------------------------------------------------
+  function renderSeedGrid(images) {
+    const grid = document.getElementById('seed-grid');
+    grid.innerHTML = '';
+    if (images.length === 0) {
+      grid.innerHTML = '<div class="seed-empty">No seed images yet. Add 2–4 reference photos.</div>';
+      return;
+    }
+    images.forEach(imgPath => {
+      const div = document.createElement('div');
+      div.className = 'seed-thumb';
+      // Use file:// URL for local images
+      const url = 'file:///' + imgPath.replace(/\\/g, '/');
+      div.innerHTML = `
+        <img src="${url}" alt="Seed image" />
+        <button class="seed-thumb-remove" onclick="removeSeedImage('${imgPath.replace(/\\/g, '\\\\')}')">✕</button>
+      `;
+      grid.appendChild(div);
+    });
+  }
+
+  async function addSeedImages() {
+    if (!projectDir) { showToast('Open a project first', 'error'); return; }
+    const paths = await window.pywebview.api.pick_seed_images();
+    if (!paths || paths.length === 0) return;
+    const result = await window.pywebview.api.copy_images_to_seed(projectDir, paths);
+    appendLog(`Copied ${result.copied} image(s) to seed/`);
+    await refreshProjectState();
+  }
+
+  async function removeSeedImage(path) {
+    const result = await window.pywebview.api.remove_seed_image(path);
+    if (result.success) await refreshProjectState();
+    else showToast('Could not remove image', 'error');
+  }
+
+  // -------------------------------------------------------------------------
+  // Config
+  // -------------------------------------------------------------------------
+  function markConfigDirty() {
+    configDirty = true;
+  }
+
+  async function saveConfig() {
+    if (!projectDir) return;
+    const configData = {
+      trigger_word:   document.getElementById('cfg-trigger-word').value.trim(),
+      description:    document.getElementById('cfg-description').value.trim(),
+      gen_model:      document.getElementById('cfg-gen-model').value,
+      gen_count:      parseInt(document.getElementById('cfg-gen-count').value),
+      base_model:     document.getElementById('cfg-base-model').value.trim(),
+      steps:          parseInt(document.getElementById('cfg-steps').value),
+      rank:           parseInt(document.getElementById('cfg-rank').value),
+      learning_rate:  parseFloat(document.getElementById('cfg-lr').value),
+      backend:        backend,
+    };
+    await window.pywebview.api.save_config(projectDir, configData);
+    configDirty = false;
+    showToast('Config saved', 'success');
+    await refreshProjectState();
+  }
+
+  // -------------------------------------------------------------------------
+  // Tool runners
+  // -------------------------------------------------------------------------
+  function requireProject() {
+    if (!projectDir) { showToast('Open a project folder first', 'error'); return false; }
+    return true;
+  }
+
+  async function runGenerator() {
+    if (!requireProject()) return;
+    if (toolRunning) return;
+    await saveConfig();
+    const opts = {
+      count: parseInt(document.getElementById('cfg-gen-count').value),
+      mode:  document.getElementById('cfg-gen-mode').value,
+      seed:  document.getElementById('cfg-gen-seed').value || null,
+    };
+    setRunningState(true, 'Generating Dataset...');
+    clearLog();
+    appendLog('▶ Starting Dataset Generator', 'info');
+    await window.pywebview.api.run_generator(projectDir, opts);
+  }
+
+  async function runCaptioner() {
+    if (!requireProject()) return;
+    if (toolRunning) return;
+    const opts = {
+      rename_only:  capMode === 'rename',
+      caption_only: capMode === 'caption',
+      dry_run:      document.getElementById('cap-dry-run').checked,
+    };
+    setRunningState(true, 'Captioning Dataset...');
+    clearLog();
+    appendLog('▶ Starting Captioner', 'info');
+    await window.pywebview.api.run_captioner(projectDir, opts);
+  }
+
+  async function runTrainer() {
+    if (!requireProject()) return;
+    if (toolRunning) return;
+    await saveConfig();
+    const opts = {
+      backend:     backend,
+      steps:       parseInt(document.getElementById('cfg-steps').value),
+      rank:        parseInt(document.getElementById('cfg-rank').value),
+      lr:          document.getElementById('cfg-lr').value,
+    };
+    setRunningState(true, 'Training LoRA...');
+    clearLog();
+    appendLog('▶ Starting LoRA Trainer', 'info');
+    await window.pywebview.api.run_trainer(projectDir, opts);
+  }
+
+  async function runTrainerConfigOnly() {
+    if (!requireProject()) return;
+    await saveConfig();
+    const opts = { config_only: true };
+    setRunningState(true, 'Generating Training Config...');
+    clearLog();
+    appendLog('▶ Generating training config YAML', 'info');
+    await window.pywebview.api.run_trainer(projectDir, opts);
+  }
+
+  async function stopTool() {
+    await window.pywebview.api.stop_tool();
+    setRunningState(false, '');
+    appendLog('⏹ Stopped by user', 'warn');
+  }
+
+  // -------------------------------------------------------------------------
+  // Called from Python (via evaluate_js)
+  // -------------------------------------------------------------------------
+  function appendLog(line, type) {
+    const el = document.getElementById('log-output');
+    const lineEl = document.createElement('div');
+    lineEl.className = 'log-line' + (type ? ' ' + type : '');
+
+    // Auto-detect line type from content
+    if (!type) {
+      const lower = line.toLowerCase();
+      if (lower.includes('error') || lower.includes('failed') || lower.includes('traceback'))
+        lineEl.classList.add('error');
+      else if (lower.includes('warning') || lower.includes('skipped'))
+        lineEl.classList.add('warn');
+      else if (lower.includes('✓') || lower.includes('complete') || lower.includes('success') || lower.includes('saved'))
+        lineEl.classList.add('success');
+      else if (line.startsWith('▶') || line.startsWith('['))
+        lineEl.classList.add('info');
+    }
+
+    lineEl.textContent = line;
+    el.appendChild(lineEl);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function onToolComplete(success, exitCode) {
+    setRunningState(false, '');
+    if (success) {
+      appendLog('✓ Done!', 'success');
+      showToast('Completed successfully', 'success');
+    } else {
+      appendLog(`✗ Process exited with code ${exitCode}`, 'error');
+      showToast('Tool exited with errors', 'error');
+    }
+    refreshProjectState();
+  }
+
+  function clearLog() {
+    document.getElementById('log-output').innerHTML = '';
+  }
+
+  // -------------------------------------------------------------------------
+  // Running state
+  // -------------------------------------------------------------------------
+  function setRunningState(running, label) {
+    toolRunning = running;
+    const overlay = document.getElementById('tool-running-overlay');
+    const statusEl = document.getElementById('log-status');
+
+    if (running) {
+      overlay.classList.add('show');
+      document.getElementById('running-label').textContent = label;
+      statusEl.className = 'status-badge running';
+      statusEl.innerHTML = '<div class="pulse-dot"></div> ' + label;
+      // Show stop buttons
+      ['btn-stop-gen','btn-stop-cap','btn-stop-train'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = '';
+      });
+      // Hide run buttons
+      ['btn-run-gen','btn-run-cap','btn-run-train'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+    } else {
+      overlay.classList.remove('show');
+      statusEl.className = 'status-badge empty';
+      statusEl.innerHTML = '<div class="pulse-dot"></div> Idle';
+      ['btn-stop-gen','btn-stop-cap','btn-stop-train'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      ['btn-run-gen','btn-run-cap','btn-run-train'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = '';
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Output files
+  // -------------------------------------------------------------------------
+  function renderOutputFiles(files) {
+    const card = document.getElementById('output-card');
+    const list = document.getElementById('output-files-list');
+    if (!files || files.length === 0) {
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = '';
+    list.innerHTML = files.map(f => {
+      const parts = f.replace(/\\/g, '/').split('/');
+      const name = parts[parts.length - 1];
+      return `<div class="output-file">
+        <span class="output-file-icon">🗂️</span>
+        <span class="output-file-name">${name}</span>
+        <button class="btn btn-ghost btn-sm btn-icon" onclick="openInExplorer('${f.replace(/\\/g, '\\\\')}')">📂</button>
+      </div>`;
+    }).join('');
+  }
+
+  // -------------------------------------------------------------------------
+  // Toggle chips
+  // -------------------------------------------------------------------------
+  function selectCapMode(mode) {
+    capMode = mode;
+    ['full','caption','rename'].forEach(m => {
+      const id = m === 'full' ? 'chip-full' : m === 'caption' ? 'chip-caption-only' : 'chip-rename-only';
+      document.getElementById(id).classList.toggle('checked', m === mode);
+    });
+  }
+
+  function toggleDryRun() {
+    const cb = document.getElementById('cap-dry-run');
+    cb.checked = !cb.checked;
+    document.getElementById('chip-dry-run').classList.toggle('checked', cb.checked);
+  }
+
+  function selectBackend(b) {
+    backend = b;
+    document.getElementById('chip-local').classList.toggle('checked', b === 'local');
+    document.getElementById('chip-runpod').classList.toggle('checked', b === 'runpod');
+  }
+
+  // -------------------------------------------------------------------------
+  // Explorer
+  // -------------------------------------------------------------------------
+  async function openInExplorer(path) {
+    await window.pywebview.api.open_in_explorer(path);
+  }
+
+  async function openCurrentProjectDir() {
+    if (projectDir) await window.pywebview.api.open_in_explorer(projectDir);
+  }
+
+  // -------------------------------------------------------------------------
+  // Toast
+  // -------------------------------------------------------------------------
+  let toastTimer = null;
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'show ' + (type || '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.className = ''; }, 2500);
+  }
+
+  // -------------------------------------------------------------------------
+  // Init
+  // -------------------------------------------------------------------------
+  window.addEventListener('pywebviewready', () => {
+    appendLog('UI ready. Open a project folder to begin.', 'dim');
+  });
+</script>
+</body>
+</html>
