@@ -165,17 +165,21 @@ def caption_image(
     client = get_client()
 
     base_prompt = (
-        f"Describe this image in detail for AI image model training data. "
-        f"Start your description with the word '{trigger_word}'. "
-        f"Describe the subject's appearance, pose, clothing, expression, "
-        f"the setting/background, lighting conditions, and camera angle. "
-        f"Be specific, factual, and concise. Write one continuous paragraph. "
+        f"Write a caption for this image to be used as LoRA training data. "
+        f"Start with '{trigger_word}', then describe ONLY: "
+        f"the pose and body language, shot framing (close-up, medium, wide, etc.), "
+        f"camera angle (eye level, low angle, bird's eye, dutch angle, etc.), "
+        f"lighting (soft, dramatic, backlit, golden hour, etc.), "
+        f"and the setting or background (urban street, studio, interior, etc.). "
+        f"Do NOT describe the character's appearance, face, hair, skin, outfit, "
+        f"clothing, accessories, or any physical features of the subject. "
+        f"Be concise and factual. Stay under 40 words total. "
         f"Do NOT use markdown, bullet points, or multiple paragraphs. "
         f"Do NOT start with 'This image shows' or similar meta-descriptions."
     )
 
     if style_prompt:
-        base_prompt += f"\n\nAdditional context: {style_prompt}"
+        base_prompt += f"\n\nAdditional context about the scene (do not use this to describe the character): {style_prompt}"
 
     for attempt in range(max_retries):
         try:

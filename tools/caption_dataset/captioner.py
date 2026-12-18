@@ -11,22 +11,9 @@ from pathlib import Path
 
 from PIL import Image
 from rich.console import Console
-from rich.progress import (
-    Progress,
-    SpinnerColumn,
-    TextColumn,
-    BarColumn,
-    MofNCompleteColumn,
-    TimeRemainingColumn,
-)
 
 from core.config import ProjectConfig
-from core.dataset import (
-    scan_dataset,
-    rename_to_convention,
-    count_stats,
-    DatasetEntry,
-)
+from core.dataset import scan_dataset, rename_to_convention
 from core.gemini import caption_image
 
 console = Console()
@@ -65,51 +52,30 @@ def caption_uncaptioned(
 
     success_count = 0
 
-    with Progress(
-        SpinnerColumn(),
-        TextColumn("[progress.description]{task.description}"),
-        BarColumn(),
-        MofNCompleteColumn(),
-        TimeRemainingColumn(),
-        console=console,
-    ) as progress:
-        task = progress.add_task("Captioning", total=len(uncaptioned))
+    for i, entry in enumerate(uncaptioned, 1):
+        print(f"[{i}/{len(uncaptioned)}] Captioning {entry.image_path.name}...", flush=True)
 
-        for entry in uncaptioned:
-            progress.update(
-                task,
-                description=f"[cyan]{entry.image_path.name}[/cyan]",
+        try:
+            img = Image.open(entry.image_path)
+            img.load()
+
+            caption = caption_image(
+                image=img,
+                trigger_word=trigger_word,
+                style_prompt=char_desc,
+                model=model,
             )
 
-            try:
-                # Load the image
-                img = Image.open(entry.image_path)
-                img.load()
+            if caption:
+                caption_path = entry.image_path.with_suffix(".txt")
+                caption_path.write_text(caption, encoding="utf-8")
+                success_count += 1
+                print(f"  ✓ Saved {caption_path.name}", flush=True)
+            else:
+                print(f"  ! Failed to caption {entry.image_path.name}", flush=True)
 
-                # Generate caption
-                caption = caption_image(
-                    image=img,
-                    trigger_word=trigger_word,
-                    style_prompt=char_desc,
-                    model=model,
-                )
-
-                if caption:
-                    # Write caption file
-                    caption_path = entry.image_path.with_suffix(".txt")
-                    caption_path.write_text(caption, encoding="utf-8")
-                    success_count += 1
-                else:
-                    console.print(
-                        f"  [yellow]Failed to caption {entry.image_path.name}[/yellow]"
-                    )
-
-            except Exception as e:
-                console.print(
-                    f"  [red]Error processing {entry.image_path.name}: {e}[/red]"
-                )
-
-            progress.advance(task)
+        except Exception as e:
+            print(f"  ERROR {entry.image_path.name}: {e}", flush=True)
 
     return success_count
 

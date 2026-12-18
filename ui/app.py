@@ -241,6 +241,8 @@ class ToolboxAPI:
         """Run a subprocess and stream its stdout to the UI log."""
         def _target():
             try:
+                env = os.environ.copy()
+                env["PYTHONIOENCODING"] = "utf-8"
                 self._running_process = subprocess.Popen(
                     cmd,
                     cwd=cwd,
@@ -250,6 +252,7 @@ class ToolboxAPI:
                     bufsize=1,
                     encoding="utf-8",
                     errors="replace",
+                    env=env,
                 )
                 for line in iter(self._running_process.stdout.readline, ""):
                     line = line.rstrip()
